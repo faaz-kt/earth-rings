@@ -55,7 +55,7 @@ def test_q_estimate_and_bootstrap_interval_cover_planted_value():
     q0 = 5300.0
     rng = np.random.default_rng(42)
     recs = []
-    for i in range(8):
+    for i in range(12):  # the Q method needs >= 10 stations per window (PLAN.md, Changes)
         x = np.exp(-np.pi * f0 * t / q0) * np.cos(
             2 * np.pi * f0 * t + rng.uniform(0, 2 * np.pi)
         )
@@ -68,11 +68,9 @@ def test_q_estimate_and_bootstrap_interval_cover_planted_value():
     assert result["lo95"] <= q0 <= result["hi95"]
 
 
-@pytest.mark.xfail(
-    reason="The current peak picker counts low-noise Hann sidelobes as extra peaks.",
-    strict=True,
-)
 def test_single_peak_does_not_create_spurious_split_peaks():
+    # Was xfail: Hann side lobes (~2.7% of the main peak) passed the picker on very
+    # clean signals. Fixed by the side-lobe rule in ringing.resolved_peaks (PLAN.md, Changes).
     dt = 100.0
     t = np.arange(0, 8 * DAY, dt)
     f0 = 309.28 * R.UHZ
