@@ -1,5 +1,7 @@
 # The Earth rings like a bell
 
+[![Tests](https://github.com/faaz-kt/earth-rings/actions/workflows/tests.yml/badge.svg)](https://github.com/faaz-kt/earth-rings/actions/workflows/tests.yml)
+
 ![The Earth rings like a bell: stacked spectrum, split football mode, decay of the breathing mode](media/tohoku/hero.png)
 
 After a giant earthquake the whole planet vibrates for weeks, like a struck bell. Each way of vibrating (a *normal
@@ -135,4 +137,5 @@ The locked plan is [PLAN.md](PLAN.md). Its locked text (before the "Changes" ent
 
 A project by Faaz Abdulla. Built with Claude (Anthropic), which wrote the code and helped with the analysis and
 write-ups. The interactive demo was first drafted with Gemini (Google) and then checked and corrected with Claude.
-MIT licence.
+The test suite and CI ([tests/](tests/), [.github/workflows/tests.yml](.github/workflows/tests.yml)) were written by
+GitHub Copilot (PR #2) and reviewed with Claude. MIT licence.
