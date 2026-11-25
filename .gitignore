@@ -7,3 +7,6 @@ __pycache__/
 *.pdf
 CLAUDE.md
 NOTES.md
+
+# small result spectra used by the figures are kept
+!results/**/*.npz

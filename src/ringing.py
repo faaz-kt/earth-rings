@@ -32,11 +32,12 @@ def highpass(x, dt, fc=0.1e-3, order=4):
     return sosfiltfilt(sos, x)
 
 
-def quality_check(x, max_gap_frac=0.02, spike_factor=20.0):
+def quality_check(x, max_gap_frac=0.02, block=360, local_factor=30.0):
     """Apply the PLAN.md station rules to one window.
 
     x may contain NaN for missing samples. Returns (ok, cleaned, info):
-    - dropped if > 2% missing, or any sample > 20x the robust spread (MAD);
+    - dropped if > 2% missing, if the channel is dead, or if any 1-hour block is
+      > 30x louder than the hours around it (a glitch; see local_glitch);
     - otherwise gaps are filled with zeros and the fill fraction is logged.
     """
     missing = ~np.isfinite(x)
@@ -48,12 +49,39 @@ def quality_check(x, max_gap_frac=0.02, spike_factor=20.0):
     y = np.where(missing, 0.0, x)
     good = y[~missing]
     y = y - good.mean()
-    mad = np.median(np.abs(good - np.median(good))) * 1.4826
-    if mad == 0 or np.max(np.abs(y[~missing])) > spike_factor * mad:
+    if np.std(good) == 0:
+        info["reason"] = "dead channel"
+        return False, None, info
+    if local_glitch(y, missing, block, local_factor):
         info["reason"] = "glitch or clipping"
         return False, None, info
     info["reason"] = "ok"
     return True, y, info
+
+
+def local_glitch(y, missing, block=360, factor=30.0, neigh=6):
+    """True if any 1-hour block is far louder than the hours around it.
+
+    Changed 25 Nov 2026 (see PLAN.md, Changes): the first rule compared every
+    sample with the whole window's spread, which flagged the earthquake's own
+    surface waves. A glitch (spike, step, burst) is sudden; the earthquake's
+    signal fades smoothly. So each 1-hour block's RMS is compared with the
+    median RMS of the 6 blocks on either side; > 30x means a glitch.
+    """
+    nb = len(y) // block
+    rms = np.full(nb, np.nan)
+    for i in range(nb):
+        seg, m = y[i * block:(i + 1) * block], missing[i * block:(i + 1) * block]
+        if (~m).sum() > block // 2:
+            rms[i] = np.sqrt(np.mean(seg[~m] ** 2))
+    for i in range(nb):
+        if not np.isfinite(rms[i]):
+            continue
+        nbrs = np.r_[rms[max(0, i - neigh):i], rms[i + 1:i + 1 + neigh]]
+        nbrs = nbrs[np.isfinite(nbrs)]
+        if len(nbrs) >= 3 and rms[i] > factor * np.median(nbrs):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------- spectra
@@ -104,12 +132,16 @@ def band_centroid(f, amp, band=BAND_0S2):
 
 
 def resolved_peaks(f, amp, band=BAND_0S2, noise_bands=NOISE_0S2,
-                   min_ratio=3.0, min_sep=2.5 * UHZ, dip=0.8):
+                   min_ratio=3.0, min_sep=2.5 * UHZ, dip=0.8,
+                   sidelobe_frac=0.08, sidelobe_reach=12 * UHZ):
     """Count resolved peaks in a band, using the PLAN.md T2 rule.
 
     A peak counts if it is a local maximum that is (i) >= 3x the noise level,
     (ii) >= 2.5 uHz from any taller counted peak, and (iii) between it and the
     nearest taller counted peak the spectrum dips below 80% of its own height.
+    (iv) Added 25 Nov 2026 after run 3 (PLAN.md, Changes): a peak smaller than 8% of
+    a taller peak within +/-12 uHz is rejected. The Hann taper's side lobes are at
+    most ~2.7% of their main peak, so on very clean signals they passed (i)-(iii).
     Returns a list of (freq, height), sorted by frequency.
     """
     noise = band_median(f, amp, noise_bands)
@@ -125,6 +157,10 @@ def resolved_peaks(f, amp, band=BAND_0S2, noise_bands=NOISE_0S2,
             if abs(f[idx[k]] - f[idx[j]]) < min_sep:
                 ok = False
                 break
+        if ok:
+            near = np.abs(f[idx] - f[idx[k]]) <= sidelobe_reach
+            if a[k] < sidelobe_frac * a[near].max():
+                ok = False
         if ok and kept:
             # nearest taller kept peak
             j = min(kept, key=lambda j: abs(j - k))
@@ -155,12 +191,33 @@ def noise_corrected_height(f, amp, height, noise_bands=None):
     """
     bands = noise_bands or Q_NOISE_0S0
     med = band_median(f, amp, bands)
-    return float(np.sqrt(max(height ** 2 - med ** 2 / np.log(2), 1e-30)))
+    ms = height ** 2 - med ** 2 / np.log(2)
+    return float(np.sqrt(ms)) if ms > 0 else np.nan   # peak buried in noise -> no measurement
+
+
+def robust_decay(P, min_stations=10):
+    """Typical decay curve across stations, robust to a few broken readings.
+
+    P: stations x windows (NaN = no measurement). Changed 25 Nov 2026 (PLAN.md,
+    Changes): each station is scaled by its own median, then the median across
+    stations is taken per window (a mean let a few broken windows dominate).
+    Windows with fewer than min_stations measurements are left out (NaN).
+    """
+    P = P / np.nanmedian(P, axis=1, keepdims=True)
+    n = np.isfinite(P).sum(axis=0)
+    with np.errstate(all="ignore"):
+        curve = np.nanmedian(np.where(np.isfinite(P), P, np.nan), axis=0)
+    curve[n < min_stations] = np.nan
+    return curve
 
 
 def q_from_decay(t_centres, amps, f0):
     """Q from log(amplitude) = const - (pi f0 / Q) t. Returns Q (inf if no decay)."""
-    slope = np.polyfit(t_centres, np.log(amps), 1)[0]
+    t_centres, amps = np.asarray(t_centres, float), np.asarray(amps, float)
+    ok = np.isfinite(amps) & (amps > 0)
+    if ok.sum() < 3:
+        return np.nan
+    slope = np.polyfit(t_centres[ok], np.log(amps[ok]), 1)[0]
     return np.inf if slope >= 0 else -np.pi * f0 / slope
 
 

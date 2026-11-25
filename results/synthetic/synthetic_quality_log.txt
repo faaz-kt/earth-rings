@@ -1,0 +1,12 @@
+OLD rule keeps 0/27 clean stations, drops 3/3 glitchy
+NEW rule keeps 27/27 clean stations, drops 3/3 glitchy (['spike', 'step', 'burst'])
+  8-day window: kept 27/27 clean, dropped 3/3 glitchy
+  10-day window: kept 27/27 clean, dropped 3/3 glitchy
+  48-h Q windows: 100.0% of clean station-windows kept
+30 station records loaded
+T1: {'0S2': 0.002, '0S3': np.float64(0.018), '0S4': np.float64(-0.03), '0S0': np.float64(0.013), '1S0': np.float64(0.005)} PASS
+T2 (8 d): 4 peaks [np.float64(299.98), np.float64(304.66), np.float64(313.81), np.float64(318.38)] | good stations 19
+T3 width: 18.39637033122591 | T4 Q: 5480 (5215-5670)
+ 
+planted Q 5600: OLD (mean) Q = 5762 | NEW (median) Q = 5654
+planted Q 3000: OLD (mean) Q = 2955 | NEW (median) Q = 2994
