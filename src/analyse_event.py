@@ -112,14 +112,15 @@ def t4_q(recs, n_boot=1000, seed=0):
     rng = np.random.default_rng(seed)
     for kind, M in rows.items():
         P = np.array(M)
-        keep = np.all(np.isfinite(P), axis=1)
-        P = P[keep] / P[keep][:, :1]
-        q = R.q_from_decay(centres, P.mean(axis=0), f0)
-        boots = [R.q_from_decay(centres, P[rng.integers(0, len(P), len(P))].mean(axis=0), f0)
+        keep = np.isfinite(P).mean(axis=1) >= 0.5      # station measured in at least half the windows
+        P = P[keep]
+        curve = R.robust_decay(P)
+        q = R.q_from_decay(centres, curve, f0)
+        boots = [R.q_from_decay(centres, R.robust_decay(P[rng.integers(0, len(P), len(P))]), f0)
                  for _ in range(n_boot)]
-        lo, hi = np.percentile(boots, [2.5, 97.5])
+        lo, hi = np.nanpercentile(boots, [2.5, 97.5])
         out[kind] = {"Q": q, "lo95": lo, "hi95": hi, "stations": int(keep.sum()),
-                     "mean_decay": P.mean(axis=0).tolist()}
+                     "mean_decay": curve.tolist()}
     c = out["corrected"]
     out["consistent_with_PREM_5327"] = bool(c["lo95"] <= 5327 <= c["hi95"])
     return out
@@ -131,10 +132,9 @@ def main(folder, outdir):
     print(f"{len(recs)} station records loaded")
     fA, namesA, ampsA, logA = window_spectra(recs, 5 * HOUR, 4 * DAY)
     stackA = ampsA.mean(axis=0)
-    split = {}
-    stacks = {}
+    split, stacks, fs = {}, {}, {}
     for d in (7, 8, 10):
-        split[d], fB, stacks[d] = t2_splitting(recs, d)
+        split[d], fs[d], stacks[d] = t2_splitting(recs, d)
     peaks8 = [(p * UHZ,) for p in split[8]["peaks_uHz"]]
     results = {
         "n_records": len(recs),
@@ -145,13 +145,28 @@ def main(folder, outdir):
     }
     with open(outdir / "results.json", "w") as fh:
         json.dump(results, fh, indent=1, default=float)
-    np.savez_compressed(outdir / "spectra.npz", fA=fA, stackA=stackA, ampsA=ampsA, namesA=np.array(namesA),
-                        fB=fB, **{f"stack{d}": (stacks[d] if stacks[d] is not None else np.zeros(1)) for d in stacks})
+    # compact outputs for figures and audio (cropped, float32)
+    cA = (fA >= 150 * UHZ) & (fA <= 2000 * UHZ)
+    band = lambda f: (f >= 280 * UHZ) & (f <= 340 * UHZ)
+    cB = band(fs[8])
+    good8 = split[8]["good_signal"]
+    best = max(split[8]["snr"], key=split[8]["snr"].get) if split[8]["snr"] else recs[0]["name"]
+    _, n8, a8, _ = window_spectra([r for r in recs if r["name"] in good8], 5 * HOUR, 8 * DAY)
+    rec = next(r for r in recs if r["name"] == best)
+    np.savez_compressed(
+        outdir / "media_inputs.npz",
+        fA=fA[cA].astype(np.float32), stackA=stackA[cA].astype(np.float32),
+        **{f"f{d}": fs[d][band(fs[d])].astype(np.float32) for d in stacks if stacks[d] is not None},
+        **{f"stack{d}": stacks[d][band(fs[d])].astype(np.float32) for d in stacks if stacks[d] is not None},
+        good8_names=np.array(n8), good8_spectra=(a8[:, cB] if len(a8) else np.zeros((0, cB.sum()))).astype(np.float32),
+        audio_station=best, audio_x=np.nan_to_num(rec["x"]).astype(np.float32), dt=rec["dt"],
+        lat=np.array([r["lat"] for r in recs]), lon=np.array([r["lon"] for r in recs]),
+        names=np.array([r["name"] for r in recs]))
     t1, s8, q = results["T1"], split[8], results["T4"]["corrected"]
     print("T1:", {k: round(v["off_PREM_pct"], 3) for k, v in t1.items() if k != "PASS"}, "PASS" if t1["PASS"] else "FAIL")
     print("T2 (8 d):", s8["n_peaks"], "peaks", [round(p, 2) for p in s8["peaks_uHz"]],
           "| good stations", len(s8["good_signal"]))
-    print("T3 width:", s8.get("width_uHz"), "| T4 Q:", round(q["Q"]), f"({q['lo95']:.0f}-{q['hi95']:.0f})")
+    print("T3 width:", s8.get("width_uHz"), "| T4 Q:", f"{q['Q']:.0f} ({q['lo95']:.0f}-{q['hi95']:.0f})")
 
 
 if __name__ == "__main__":

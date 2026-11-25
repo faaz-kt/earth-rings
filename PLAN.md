@@ -123,3 +123,28 @@ comes from resampling stations (bootstrap, 1000 draws). **Consistent with PREM**
 - Same time, note (no rule changed): in the synthetic, the central 0S2 singlet (m = 0) was weakly excited by the
   simple toy excitation model used (Tohoku epicentre, no fault mechanism), so 4 of 5 singlets were resolved; with all five equally strong, 7–10 day windows
   resolved all five. On real data the T1 rule for 0S2 therefore most likely falls back to the band centre.
+- 25 Nov 2026, ~18:05 IST, **after the first real Tohoku run**: that run (17:55 IST) is kept and reported as
+  run 1. Its station-quality rule dropped 88 of 101 stations as "glitch or clipping", so T1–T4 ran on only 7
+  stations (T1 0S0 +0.59%, 0S2 +0.24% → FAIL; T2 no good-signal station; T4 Q not measurable). Cause: the rule
+  compared every sample with the whole window's spread, and the earthquake's own surface waves, still circling
+  the Earth 5–10 h after the quake, are far larger than the later ringing; the first synthetic had no surface
+  waves, so it missed this. **Rule changed** to what it was meant to catch: a station-window is dropped if any
+  1-hour block is more than 30× louder (RMS) than the median of the 6 hours on either side (spikes, steps,
+  bursts), or if the channel is dead. Threshold and block length were chosen on a new synthetic test only
+  (src/synthetic_quality_test.py: planted surface-wave trains + spike, step and burst glitches; old rule kept
+  0/27 clean stations, as on real data; new rule kept 27/27 and dropped 3/3 glitches; T1–T4 correct). No other
+  rule, window or threshold changed. T1–T4 are then re-run once with the new rule (run 2), and run 2 is the
+  result. Both runs are reported.
+- Same time, text correction (no rule changed): "Weak points" says 0S0's amplitude falls "only by about a third
+  over 3 weeks"; with Q = 5327 it falls to about half over 3 weeks.
+- 25 Nov 2026, ~18:20 IST, **after real run 2**: T1–T3 of run 2 are final (T1 PASS, T2 PASS with 4 singlets,
+  T3 width agrees). T4 failed to give a number (Q = infinity): the mean decay curve was dominated by a few broken
+  station-windows (one station's late reading was ~68,000× its first; the noise correction also floored buried
+  peaks to ~1e-15, which then became a near-zero divisor). **T4 method changed**, chosen without looking at any
+  new Q value: a window whose 0S0 peak is buried in noise gives no measurement (not a floor); each station is
+  scaled by its own median; the decay curve is the **median** across stations per window (≥ 10 stations);
+  stations measured in < 50% of windows are left out; the bootstrap is unchanged. Checked on synthetic only
+  (src/synthetic_quality_test.py, 40 stations with surface waves, two late smooth junk bursts and one very
+  noisy station): new Q 5654 for planted 5600 and 2994 for planted 3000 (old mean method: 5762 and 2955; the
+  planted junk did not reproduce the real blow-up, so this test shows accuracy, not the failure). T4 is re-run
+  once (run 3). T1–T3 are unchanged by this and are re-computed identically in run 3.

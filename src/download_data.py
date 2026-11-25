@@ -86,7 +86,12 @@ def main(event, outdir):
             st = fetch(client, net.code, sta.code, loc, t0, t1)
             if len(st) == 0:
                 log.append({"station": name, "status": "no data"}); continue
-            st.write(str(out / "raw" / f"{name}.mseed"), format="MSEED")
+            try:   # raw copy; some records can't be Steim-compressed, so fall back to plain floats
+                st.write(str(out / "raw" / f"{name}.mseed"), format="MSEED")
+            except Exception:
+                for tr in st:
+                    tr.data = tr.data.astype("float64")
+                st.write(str(out / "raw" / f"{name}.mseed"), format="MSEED", encoding="FLOAT64")
             try:
                 x = prepare(st, inv, t0)
             except Exception as e:
