@@ -148,3 +148,20 @@ comes from resampling stations (bootstrap, 1000 draws). **Consistent with PREM**
   noisy station): new Q 5654 for planted 5600 and 2994 for planted 3000 (old mean method: 5762 and 2955; the
   planted junk did not reproduce the real blow-up, so this test shows accuracy, not the failure). T4 is re-run
   once (run 3). T1–T3 are unchanged by this and are re-computed identically in run 3.
+- 25 Nov 2026, ~18:40 IST, **reporting corrections after run 3 (no test rule changed):**
+  1. **0S2 frequency for T1.** The locked fallback ("amplitude-weighted centre of the 295–323 µHz band of the
+     4-day stack") gave 309.279 µHz. That is a real measurement, not the band midpoint (309.0) and not PREM, but
+     it moves by ~0.05 µHz when the band edges move (293–325: 309.226; 297–321: 309.282), so its near-perfect match
+     to PREM is partly luck. Faaz asked (17:43) for a stated measured centre: the **mean of the four resolved
+     singlets** (300.02, 304.62, 313.86, 318.43 → 309.23 µHz, −0.016% from PREM) is reported as the headline 0S2
+     number, with the centroid beside it. T1 passes with either.
+  2. **The PREM reference for 0S0 in the table above is wrong.** 814.31 µHz was read from a garbled scan of a
+     lecture-notes table. PREM's 0S0 is 814.664 µHz (0.8146639 mHz, PREM row of the comparison table in the
+     Earth, Planets and Space study of 0S0 after Sumatra 2004, 13 gravimeters). The measured 814.647 µHz is
+     +0.041% from the locked value and −0.002% from the correct one; T1 passes either way. Both are reported.
+     Other PREM values were not affected (0S2 309.28 µHz matches PREM's 3233 s period).
+  3. **The m = 0 singlet of 0S2 is missing** (4 of 5 resolved). Likely reason: how strongly an earthquake excites
+     each singlet depends on where it sits relative to the rotation axis and on its fault geometry. For the m = 0
+     singlet the location factor is proportional to 3cos²θ − 1, which is close to zero at Tohoku's colatitude
+     (θ ≈ 52°: 3 × 0.38 − 1 ≈ 0.15, against up to 2), so m = 0 is weakly excited. The synthetic test, with the same
+     geometry, also lost m = 0 for this reason. Not proven for the real source (fault mechanism not modelled).

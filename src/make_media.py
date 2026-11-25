@@ -18,14 +18,14 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from scipy.signal import butter, sosfiltfilt, spectrogram
+from scipy.signal import butter, sosfiltfilt, spectrogram, resample_poly
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ringing as R
 
 UHZ = R.UHZ
 BG, FG, MUTED, ACC, ACC2 = "#0b1020", "#e8ecf4", "#8d96ad", "#ff7a59", "#5cc8ff"
-LABELS = {"0S2": 309.28, "0S3": 468.56, "0S4": 647.07, "1S2": 679.9, "0S0": 814.31, "0S5": 840.0,
+LABELS = {"0S2": 309.28, "0S3": 468.56, "0S4": 647.07, "1S2": 679.9, "0S0": 814.66, "0S5": 840.0,
           "0S6": 1038.2, "1S0": 1631.34}
 BIG = {"0S2", "0S3", "0S4", "0S0", "1S0"}
 
@@ -44,7 +44,7 @@ def hero(res, z, title, out):
                           left=0.06, right=0.97, top=0.86, bottom=0.09)
     # A: the whole spectrum
     ax = fig.add_subplot(gs[0, :]); style(ax)
-    f, s = z["fA"] / UHZ, z["stackA"]
+    f, s = fgrid(z) / UHZ, z["stackA"]
     sel = (f > 200) & (f < 1700)
     ax.semilogy(f[sel], s[sel], color=FG, lw=0.9)
     top = s[sel].max()
@@ -53,10 +53,11 @@ def hero(res, z, title, out):
             continue
         i = np.argmin(abs(f - fr))
         h = s[max(i - 8, 0):i + 9].max()
-        ax.annotate(name, (fr, h), (fr, h * 2.2), color=ACC if name in BIG else MUTED, ha="center",
+        dx = {"0S0": -14, "0S5": 14}.get(name, 0)
+        ax.annotate(name, (fr, h), (fr + dx, h * 2.2), color=ACC if name in BIG else MUTED, ha="center",
                     fontsize=10 if name in BIG else 8, arrowprops=dict(arrowstyle="-", color="#3a4566", lw=0.6))
     ax.set_xlim(200, 1700); ax.set_ylim(s[sel].min() * 0.8, top * 6)
-    ax.set_xlabel("Frequency (µHz)   ·   0S2 = one swing every 54 min, 0S0 = every 20.5 min")
+    ax.set_xlabel("Frequency (µHz)   ·   0S2 = one swing every 54 min, 0S0 = every 20.5 min   ·   unlabelled peaks: other modes")
     ax.set_ylabel("Stacked amplitude")
     ax.set_title(f"A  ·  The Earth's ringing: 4 days of records from {res['window_A']['stations_used']} seismometers, "
                  "stacked", color=FG, loc="left", fontsize=11)
@@ -76,7 +77,7 @@ def hero(res, z, title, out):
     ax.set_xlim(292, 326); ax.set_ylim(0, 1.15)
     ax.set_xlabel("Frequency (µHz)"); ax.set_ylabel("Amplitude (scaled)")
     w = t2.get("width_uHz")
-    sub = (f"{t2['n_peaks']} singlets resolved" + (f" · width {w:.1f} µHz (theory {R.PRED_WIDTH / UHZ:.1f})" if w else ""))
+    sub = (f"{t2['n_peaks']} singlets resolved" + (f" · width {w:.2f} µHz (theory {R.PRED_WIDTH / UHZ:.2f})" if w else ""))
     ax.set_title("B  ·  The football mode 0S2 splits: Earth's spin and flattening\n"
                  f"8-day stack, {len(t2['good_signal'])} stations · {sub}", color=FG, loc="left", fontsize=10)
 
@@ -84,7 +85,10 @@ def hero(res, z, title, out):
     ax = fig.add_subplot(gs[1, 1]); style(ax)
     q = res["T4"]["corrected"]
     tc = np.array(res["T4"]["window_centres_h"]) / 24
-    amp = np.array(q["mean_decay"])
+    amp = np.array(q["mean_decay"], dtype=float)
+    ok = np.isfinite(amp)
+    tc, amp = tc[ok], amp[ok]
+    amp = amp / amp[0]
     ax.plot(tc, amp, "o", color=ACC, ms=4)
     f0s = R.PREM["0S0"][0]
     tt = np.linspace(tc.min(), tc.max(), 100)
@@ -103,6 +107,22 @@ def hero(res, z, title, out):
     plt.close(fig)
 
 
+def fgrid(z):
+    """Frequency axis of the 4-day stack (stored as its ends to keep the pack small)."""
+    if "fA" in z.files:
+        return z["fA"]
+    return np.linspace(float(z["fA0"]), float(z["fA1"]), int(z["nA"]))
+
+
+def trace(z):
+    """The audio station's record on a 10 s grid (the slim pack stores it band-passed at 100 s)."""
+    if "audio_x" in z.files:
+        return z["audio_x"].astype(float), float(z["dt"])
+    y = z["audio_i16"].astype(float) / 32000 * float(z["audio_scale"])
+    k = int(round(float(z["audio_dt"]) / 10.0))
+    return resample_poly(y, k, 1), 10.0
+
+
 def write_wav(path, x, rate):
     y = np.int16(np.clip(x, -1, 1) * 32000)
     with wave.open(str(path), "wb") as w:
@@ -110,8 +130,8 @@ def write_wav(path, x, rate):
 
 
 def audio(z, out_dir, start_h=0.0):
-    x, dt = z["audio_x"].astype(float), float(z["dt"])
-    sos = butter(4, [0.2e-3, 15e-3], btype="bandpass", fs=1 / dt, output="sos")
+    x, dt = trace(z)
+    sos = butter(4, [0.2e-3, 2e-3], btype="bandpass", fs=1 / dt, output="sos")   # the free-oscillation band
     y = sosfiltfilt(sos, x)[int(start_h * 3600 / dt):]
     y = np.sign(y) * np.abs(y) ** 0.35          # loudness compression so the faint ringing is audible
     y /= np.percentile(np.abs(y), 99.9)
@@ -161,7 +181,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     rd, od = Path(a.results_dir), Path(a.out_dir); od.mkdir(parents=True, exist_ok=True)
     res = json.load(open(rd / "results.json"))
-    z = np.load(rd / "media_inputs.npz")
+    z = np.load(rd / ("media_inputs.npz" if (rd / "media_inputs.npz").exists() else "media_small.npz"))
     hero(res, z, a.title, od / "hero.png")
     full, foot, y, dt = audio(z, od)
     video(y, dt, full, od / "listen_and_watch.mp4", str(z["audio_station"]), a.title)
