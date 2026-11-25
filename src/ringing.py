@@ -1,0 +1,169 @@
+"""Core methods for "The Earth rings like a bell".
+
+Everything here works on plain NumPy arrays, so it runs the same on synthetic
+records and on real seismometer data. The rules (thresholds, bands, windows)
+follow PLAN.md, which was locked before any real data was seen.
+"""
+import numpy as np
+from scipy.signal import butter, sosfiltfilt
+
+UHZ = 1e-6  # one microhertz, in Hz
+
+# PREM reference frequencies (Hz) and Q, fixed in PLAN.md
+PREM = {
+    "0S2": (309.28 * UHZ, 510.0),
+    "0S3": (468.56 * UHZ, None),
+    "0S4": (647.07 * UHZ, None),
+    "0S0": (814.31 * UHZ, 5327.0),
+    "1S0": (1631.34 * UHZ, None),
+}
+SPLIT_B = 14.905e-3            # Dahlen & Sailor (1979) rotation term for 0S2
+PRED_WIDTH = 4 * SPLIT_B * PREM["0S2"][0]   # f(+2) - f(-2), about 18.44 uHz
+
+BAND_0S2 = (295 * UHZ, 323 * UHZ)
+NOISE_0S2 = [(250 * UHZ, 290 * UHZ), (330 * UHZ, 370 * UHZ)]
+NORM_BAND = (0.2e-3, 2e-3)
+
+
+# ---------------------------------------------------------------- cleaning
+def highpass(x, dt, fc=0.1e-3, order=4):
+    """Remove Earth tides and drift: zero-phase Butterworth high-pass."""
+    sos = butter(order, fc, btype="highpass", fs=1.0 / dt, output="sos")
+    return sosfiltfilt(sos, x)
+
+
+def quality_check(x, max_gap_frac=0.02, spike_factor=20.0):
+    """Apply the PLAN.md station rules to one window.
+
+    x may contain NaN for missing samples. Returns (ok, cleaned, info):
+    - dropped if > 2% missing, or any sample > 20x the robust spread (MAD);
+    - otherwise gaps are filled with zeros and the fill fraction is logged.
+    """
+    missing = ~np.isfinite(x)
+    frac = missing.mean()
+    info = {"gap_frac": float(frac)}
+    if frac > max_gap_frac:
+        info["reason"] = "too many gaps"
+        return False, None, info
+    y = np.where(missing, 0.0, x)
+    good = y[~missing]
+    y = y - good.mean()
+    mad = np.median(np.abs(good - np.median(good))) * 1.4826
+    if mad == 0 or np.max(np.abs(y[~missing])) > spike_factor * mad:
+        info["reason"] = "glitch or clipping"
+        return False, None, info
+    info["reason"] = "ok"
+    return True, y, info
+
+
+# ---------------------------------------------------------------- spectra
+def hann_spectrum(x, dt, pad=8):
+    """Hann-tapered, zero-padded amplitude spectrum. Returns (f in Hz, amp)."""
+    n = len(x)
+    w = np.hanning(n)
+    nfft = int(pad * n)
+    spec = np.fft.rfft((x - x.mean()) * w, nfft)
+    f = np.fft.rfftfreq(nfft, dt)
+    return f, np.abs(spec)
+
+
+def normalise(f, amp, band=NORM_BAND):
+    """Divide by the median amplitude in 0.2-2 mHz, so noisy stations don't dominate."""
+    sel = (f >= band[0]) & (f <= band[1])
+    return amp / np.median(amp[sel])
+
+
+def band_median(f, amp, bands):
+    sel = np.zeros_like(f, dtype=bool)
+    for lo, hi in bands:
+        sel |= (f >= lo) & (f <= hi)
+    return float(np.median(amp[sel]))
+
+
+def refine_peak(f, amp, i):
+    """Parabola through the top 3 points (log amplitude) -> sub-bin frequency."""
+    if i <= 0 or i >= len(amp) - 1:
+        return f[i], amp[i]
+    y0, y1, y2 = np.log(amp[i - 1 : i + 2])
+    denom = y0 - 2 * y1 + y2
+    d = 0.5 * (y0 - y2) / denom if denom != 0 else 0.0
+    df = f[1] - f[0]
+    return f[i] + d * df, float(np.exp(y1 - 0.25 * (y0 - y2) * d))
+
+
+def peak_near(f, amp, f_ref, frac=0.01):
+    """Highest peak within +/- frac of a reference frequency (T1)."""
+    sel = np.where((f >= f_ref * (1 - frac)) & (f <= f_ref * (1 + frac)))[0]
+    i = sel[np.argmax(amp[sel])]
+    return refine_peak(f, amp, i)
+
+
+def band_centroid(f, amp, band=BAND_0S2):
+    sel = (f >= band[0]) & (f <= band[1])
+    return float(np.sum(f[sel] * amp[sel]) / np.sum(amp[sel]))
+
+
+def resolved_peaks(f, amp, band=BAND_0S2, noise_bands=NOISE_0S2,
+                   min_ratio=3.0, min_sep=2.5 * UHZ, dip=0.8):
+    """Count resolved peaks in a band, using the PLAN.md T2 rule.
+
+    A peak counts if it is a local maximum that is (i) >= 3x the noise level,
+    (ii) >= 2.5 uHz from any taller counted peak, and (iii) between it and the
+    nearest taller counted peak the spectrum dips below 80% of its own height.
+    Returns a list of (freq, height), sorted by frequency.
+    """
+    noise = band_median(f, amp, noise_bands)
+    idx = np.where((f >= band[0]) & (f <= band[1]))[0]
+    a = amp[idx]
+    loc = [k for k in range(1, len(a) - 1) if a[k] >= a[k - 1] and a[k] > a[k + 1]]
+    loc = [k for k in loc if a[k] >= min_ratio * noise]
+    loc.sort(key=lambda k: -a[k])
+    kept = []
+    for k in loc:
+        ok = True
+        for j in kept:
+            if abs(f[idx[k]] - f[idx[j]]) < min_sep:
+                ok = False
+                break
+        if ok and kept:
+            # nearest taller kept peak
+            j = min(kept, key=lambda j: abs(j - k))
+            lo, hi = sorted((j, k))
+            if a[lo:hi + 1].min() >= dip * a[k]:
+                ok = False
+        if ok:
+            kept.append(k)
+    out = [refine_peak(f, amp, idx[k]) for k in kept]
+    return sorted(out), noise
+
+
+def snr_0s2(f, amp):
+    sel = (f >= BAND_0S2[0]) & (f <= BAND_0S2[1])
+    return float(amp[sel].max() / band_median(f, amp, NOISE_0S2))
+
+
+# ---------------------------------------------------------------- Q
+Q_NOISE_0S0 = [(770 * UHZ, 800 * UHZ), (860 * UHZ, 890 * UHZ)]
+
+
+def noise_corrected_height(f, amp, height, noise_bands=None):
+    """Remove the noise floor's contribution from a peak height.
+
+    Noise adds to a peak's amplitude, so late (weak) windows look too strong and
+    Q comes out too high. For random noise the mean-square amplitude is
+    median^2 / ln 2; subtract it in quadrature.
+    """
+    bands = noise_bands or Q_NOISE_0S0
+    med = band_median(f, amp, bands)
+    return float(np.sqrt(max(height ** 2 - med ** 2 / np.log(2), 1e-30)))
+
+
+def q_from_decay(t_centres, amps, f0):
+    """Q from log(amplitude) = const - (pi f0 / Q) t. Returns Q (inf if no decay)."""
+    slope = np.polyfit(t_centres, np.log(amps), 1)[0]
+    return np.inf if slope >= 0 else -np.pi * f0 / slope
+
+
+def window(x, dt, t0, length):
+    i0 = int(round(t0 / dt))
+    return x[i0 : i0 + int(round(length / dt))]

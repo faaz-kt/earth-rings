@@ -1,0 +1,9 @@
+# data and caches stay out of git (data lives in Google Drive: bigdata/earth-rings)
+data/
+*.mseed
+*.npz
+__pycache__/
+.ipynb_checkpoints/
+*.pdf
+CLAUDE.md
+NOTES.md

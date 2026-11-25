@@ -1,0 +1,125 @@
+# Plan: The Earth rings like a bell
+
+**Drafted and LOCKED 25 November 2026, ~17:00 IST, before any real seismometer data was downloaded or looked
+at.** Faaz asked for the plan to be locked now. Anything changed after locking goes in "Changes" at the bottom,
+with the date and the reason. Results that come out "wrong" are reported exactly like results that come out "right".
+
+## What we are testing
+
+After a giant earthquake the whole Earth vibrates in its free oscillations (normal modes) for days to weeks.
+Each mode has a frequency fixed by the Earth's inside (how stiff and dense each layer is). PREM, the standard
+reference model of the Earth (Dziewonski & Anderson 1981), predicts those frequencies. We measure them from open
+seismometer records and check the prediction.
+
+## Faaz's prediction (25 Nov 2026, before any data; from his project spec)
+
+1. The measured frequencies of **0S0** (the "breathing" mode, ~20.5 min) and **0S2** (the "football" mode,
+   ~54 min) are each **within 0.5% of PREM**.
+2. **0S2 shows at least 3 resolvable split peaks** at stations with good signal, because the Earth's rotation and
+   its slight flattening split 0S2 into 5 separate singlets.
+
+The exact tests, thresholds and the extra comparisons (splitting width, Q of 0S0) were written by Claude from that
+spec and are fixed here.
+
+## Reference numbers (fixed now)
+
+PREM frequencies (µHz), from the PREM column of G. Masters' normal-mode lecture notes (UCSD SIO224, Table 1):
+
+| Mode | PREM frequency (µHz) | Period | PREM Q |
+|---|---|---|---|
+| 0S2 | 309.28 | 53.9 min | 510 |
+| 0S3 | 468.56 | 35.6 min | (reported only) |
+| 0S4 | 647.07 | 25.8 min | (reported only) |
+| 0S0 | 814.31 | 20.5 min | 5327 |
+| 1S0 | 1631.34 | 10.2 min | (reported only) |
+
+**0S2 splitting prediction:** first-order splitting of a singlet m is f_m = f0 (1 + a + b·m + c·m²), with the
+rotation and ellipticity splitting parameters of Dahlen & Sailor (1979) for 0S2: b = 14.905 × 10⁻³,
+c = −0.267 × 10⁻³ (as quoted by Häfner & Widmer-Schnidrig 2013, GJI 192, 285). The full width, f(+2) − f(−2) = 4·b·f0,
+does not depend on a or c. With f0 = 309.28 µHz: **predicted splitting width = 18.44 µHz**, singlets about
+4.6 µHz apart.
+
+## Data (fixed now)
+
+- **Main event:** 2011 Tohoku-oki, M9.1, origin 2011-03-11 05:46:24 UTC.
+- **Replications (same code, no changes):** 2004 Sumatra–Andaman M9.1 (2004-12-26 00:58:53 UTC) and 2010 Maule,
+  Chile M8.8 (2010-02-27 06:34:11 UTC).
+- **Records:** vertical long-period channel **LHZ** (1 sample per second) from the IRIS/EarthScope FDSN service,
+  networks **IU and II** (the Global Seismographic Network). Location code: 00 if present, else 10. Download from
+  origin to origin + 21 days.
+- **Processing, the same for every station:** remove instrument response to acceleration (pre-filter corners
+  0.05–0.1 mHz and 10–20 mHz), decimate to one sample per 10 s, remove mean and linear trend, high-pass above
+  0.1 mHz to remove Earth tides.
+- **Station quality rules (applied before any spectrum is looked at):** a station is dropped for a window if more
+  than 2% of the window is missing, or if any sample exceeds 20× the window's robust spread (median absolute
+  deviation), which flags glitches and clipping. Short gaps (≤ 2%) are filled with zeros, and the fill is logged.
+  No station is removed by hand.
+
+## Windows and spectra (fixed now)
+
+- All windows start **5 hours after origin** (after the big surface waves have passed several times).
+- **Window A, 4 days (96 h):** frequencies of 0S0, 0S2 (centre), 0S3, 0S4, 1S0. (Faaz's spec asked for ≥ 48 h.)
+- **Window B, 8 days (192 h), primary for splitting**; 7 and 10 days are reported as checks.
+- **Q of 0S0:** 48-hour windows starting every 12 hours, from 5 h to day 21.
+- Spectrum: Hann taper, zero-padded to 8× length, amplitude spectrum. Station spectra are normalised by their
+  median amplitude in 0.2–2 mHz and then averaged (stacked). Peak frequency: highest point of the stack, refined
+  with a parabola through the top 3 points (on log amplitude).
+
+## Tests
+
+**T1, frequencies (Faaz's prediction 1).** In the Window A stack, find the highest peak within ±1% of each PREM
+frequency. 0S0 frequency: that peak. 0S2 frequency: the central (m = 0) singlet in the Window B stack if T2
+finds 5 peaks; otherwise the amplitude-weighted centre of the 0S2 band (295–323 µHz) in the Window A stack.
+**Pass** if both 0S0 and 0S2 are within 0.5% of PREM. 0S3, 0S4 and 1S0 are reported with the same 0.5%
+yardstick but do not decide the test.
+
+**T2, splitting (Faaz's prediction 2).** "Good signal" stations: in Window B, 0S2 band peak ≥ 5× the median
+amplitude in 250–290 µHz and 330–370 µHz. In the stack of good-signal stations, a **resolved peak** in
+295–323 µHz is a local maximum that (i) is at least 3× that same noise level, (ii) is at least 2.5 µHz from any
+taller counted peak, and (iii) has a dip to its taller neighbour that goes below 80% of its own height.
+**Pass** if the good-signal stack shows **at least 3 resolved peaks**. The count at each good-signal station is
+also reported. If no station is "good signal", T2 is reported as untestable, not failed.
+
+**T3, splitting width (comparison, reported).** If 4–5 peaks are resolved, width = highest minus lowest
+resolved peak; compared with the predicted 18.44 µHz. **Agrees** if within 10%. If only 3 peaks are found, the
+width is reported as a lower bound and not judged.
+
+**T4, Q of 0S0 (comparison, reported).** The 0S0 peak amplitude in each 48 h window falls as exp(−π f t / Q).
+Q comes from a straight-line fit of log(amplitude) against window centre time, using the stack; a 95% interval
+comes from resampling stations (bootstrap, 1000 draws). **Consistent with PREM** if the interval contains 5327.
+
+**Replications:** T1–T4 re-run unchanged on Sumatra 2004 and Chile 2010.
+
+## Order
+
+1. Build the pipeline and test it on synthetic records with planted modes, including a planted 5-singlet 0S2 and a
+   planted 0S0 Q, and a "null" synthetic where 0S2 is not split (the method must not invent peaks).
+2. Download Tohoku data; apply the quality rules; run T1–T4 **once**.
+3. Run the replications.
+4. Report every result, whichever way it comes out.
+
+## Weak points known before seeing results
+
+- Vertical seismometers record 0S2 weakly; at many stations it may be buried in noise. Gravimeters would do
+  better (left out: IGETS needs registration).
+- The splitting parameters come from first-order theory for a model close to PREM, not from PREM itself; the
+  real Earth adds small extra splitting from 3-D structure.
+- 0S0's Q is very high (~5300): its amplitude falls only by about a third over 3 weeks, so Q will be imprecise.
+- Large aftershocks restart some ringing; they are not removed.
+- Which singlets a station sees depends on its position relative to the earthquake, so the stack mixes stations
+  that see different subsets.
+- Neighbouring stations are not independent; the bootstrap intervals are somewhat optimistic.
+
+## Changes
+
+- 25 Nov 2026, ~17:00 IST: **plan locked.** A copy is kept in the "Fill that resume" Claude Project
+  (claude/PLAN_earth_rings_locked.md), and its SHA-256 fingerprint is recorded in the repo README, so any later
+  edit to the locked text can be detected. Everything below this line is a change made after locking.
+- 25 Nov 2026, ~17:30 IST, after the synthetic test, **still no real data seen**: T4 peak heights are
+  noise-corrected before the fit (height² minus the noise floor's mean square, noise taken from 770–800 and
+  860–890 µHz). Reason: on synthetic records noise inflated late-window heights and pushed Q about 3–8% too high
+  (planted 5600 → raw 5543–5992); with the correction the 95% interval contained the planted Q in 10 of 10 fake
+  networks (planted Q 5600 and 3000). The uncorrected Q will also be reported.
+- Same time, note (no rule changed): in the synthetic, the central 0S2 singlet (m = 0) was weakly excited by the
+  simple toy excitation model used (Tohoku epicentre, no fault mechanism), so 4 of 5 singlets were resolved; with all five equally strong, 7–10 day windows
+  resolved all five. On real data the T1 rule for 0S2 therefore most likely falls back to the band centre.
