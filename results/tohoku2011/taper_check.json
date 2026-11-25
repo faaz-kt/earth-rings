@@ -1,0 +1,72 @@
+{
+ "hann_8d": {
+  "stations": 34,
+  "peaks_uHz": [
+   300.02,
+   304.62,
+   313.86,
+   318.43
+  ]
+ },
+ "hann_10d": {
+  "stations": 34,
+  "peaks_uHz": [
+   299.99,
+   304.63,
+   313.85,
+   318.43
+  ]
+ },
+ "hann_14d": {
+  "stations": 23,
+  "peaks_uHz": [
+   304.64,
+   313.86
+  ]
+ },
+ "blackmanharris_8d": {
+  "stations": 34,
+  "peaks_uHz": [
+   300.05,
+   304.63,
+   313.87
+  ]
+ },
+ "blackmanharris_10d": {
+  "stations": 34,
+  "peaks_uHz": [
+   300.02,
+   304.65,
+   313.86,
+   318.4
+  ]
+ },
+ "blackmanharris_14d": {
+  "stations": 23,
+  "peaks_uHz": [
+   304.66,
+   313.86
+  ]
+ },
+ "multitaper_8d": {
+  "stations": 34,
+  "peaks_uHz": [
+   302.4,
+   316.08
+  ]
+ },
+ "multitaper_10d": {
+  "stations": 34,
+  "peaks_uHz": [
+   302.69,
+   315.78
+  ]
+ },
+ "multitaper_14d": {
+  "stations": 23,
+  "peaks_uHz": [
+   304.21,
+   314.21
+  ]
+ }
+}

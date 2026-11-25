@@ -132,12 +132,16 @@ def band_centroid(f, amp, band=BAND_0S2):
 
 
 def resolved_peaks(f, amp, band=BAND_0S2, noise_bands=NOISE_0S2,
-                   min_ratio=3.0, min_sep=2.5 * UHZ, dip=0.8):
+                   min_ratio=3.0, min_sep=2.5 * UHZ, dip=0.8,
+                   sidelobe_frac=0.08, sidelobe_reach=12 * UHZ):
     """Count resolved peaks in a band, using the PLAN.md T2 rule.
 
     A peak counts if it is a local maximum that is (i) >= 3x the noise level,
     (ii) >= 2.5 uHz from any taller counted peak, and (iii) between it and the
     nearest taller counted peak the spectrum dips below 80% of its own height.
+    (iv) Added 25 Nov 2026 after run 3 (PLAN.md, Changes): a peak smaller than 8% of
+    a taller peak within +/-12 uHz is rejected. The Hann taper's side lobes are at
+    most ~2.7% of their main peak, so on very clean signals they passed (i)-(iii).
     Returns a list of (freq, height), sorted by frequency.
     """
     noise = band_median(f, amp, noise_bands)
@@ -153,6 +157,10 @@ def resolved_peaks(f, amp, band=BAND_0S2, noise_bands=NOISE_0S2,
             if abs(f[idx[k]] - f[idx[j]]) < min_sep:
                 ok = False
                 break
+        if ok:
+            near = np.abs(f[idx] - f[idx[k]]) <= sidelobe_reach
+            if a[k] < sidelobe_frac * a[near].max():
+                ok = False
         if ok and kept:
             # nearest taller kept peak
             j = min(kept, key=lambda j: abs(j - k))

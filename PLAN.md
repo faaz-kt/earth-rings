@@ -165,3 +165,42 @@ comes from resampling stations (bootstrap, 1000 draws). **Consistent with PREM**
      singlet the location factor is proportional to 3cos²θ − 1, which is close to zero at Tohoku's colatitude
      (θ ≈ 52°: 3 × 0.38 − 1 ≈ 0.15, against up to 2), so m = 0 is weakly excited. The synthetic test, with the same
      geometry, also lost m = 0 for this reason. Not proven for the real source (fault mechanism not modelled).
+- 25 Nov 2026, ~18:55 IST, **exploratory checks after an outside review (none of these is a pre-registered test):**
+  - Missing m = 0 singlet, geometry. At the Tohoku epicentre |Y₂⁰| = 0.048 against |Y₂¹| = 0.376 and |Y₂²| = 0.238,
+    so through the source terms that act via the pattern itself (Mrr, Mθθ + Mφφ) m = 0 is ~8× weaker. But the
+    angular derivative |∂Y₂⁰/∂θ| = 0.92 is the largest of the three, and a shallow-dipping thrust excites mostly
+    through that (Mrθ, Mrφ) term; that term is suppressed only if the mode's shear-traction eigenfunction is
+    small at ~20 km depth (plausible because of the free surface, not shown here). The 34 good-signal stations
+    are not blind to m = 0 (mean |Y₂⁰| 0.21 against 0.23–0.31). Conclusion: the node explanation is supported for
+    part of the source but **not proven**; a full excitation calculation (PREM eigenfunctions, Tohoku CMT, our 34
+    stations, rotation + ellipticity) is future work. Item 3 above is therefore weakened from "likely reason" to
+    "possible reason".
+  - Q of 0S0 vs the span of days fitted (same decay curve): all 38 windows 5766; to day 10: 5574; to day 15: 5920;
+    from day 3: 5782; days 5–20: 5826 (raw, uncorrected heights: 5638–5995). Q moves by about ±3% with the span
+    and stays above the most precise gravimeter values (5455 ± 17, 5506 ± 19) except over the first 10 days. A
+    longer record (30+ days) and a barometric-pressure correction are future work.
+- 25 Nov 2026, ~19:35 IST, **third rule change, after run 3 (post-hoc deviation):** the automated test suite
+  (PR #2) found that the T2 peak picker counts Hann side lobes (≤ ~2.7% of the main peak) as extra peaks on very
+  clean signals: a single clean synthetic peak gave 3 "singlets". **T2 rule (iv) added:** a candidate peak smaller
+  than 8% of a taller peak within ±12 µHz is rejected. 8% (not 5%) because noise lifted one side lobe to 5.2% in
+  the first synthetic check. Checked on synthetics only: 0 of 180 very clean single-peak records gave extra peaks
+  (old rule: extra peaks); split fakes still give 4 (5 when the singlets are equally strong); earlier tests
+  unchanged. **Run 4 (Tohoku, all tests, new rule): identical to run 3** (T2 the same 4 singlets 300.02, 304.62,
+  313.86, 318.43 µHz; T2 still passes). The replications below were run with this final code only.
+- Same time, exploratory taper check (src/taper_check.py, results/tohoku2011/taper_check.json): the 34
+  good-signal stations re-stacked with a Blackman–Harris taper (side lobes ~92 dB down, against Hann's ~31 dB)
+  give, at 10 days, the same 4 singlets within 0.03 µHz (300.02, 304.65, 313.86, 318.40). At 8 days its wider
+  peaks lose m = +2; at 14 days only 23 stations pass and 0S2 has faded, leaving 2. A 4-taper multitaper merges
+  neighbours at 8–14 days (its peaks are wider by design), as it did on synthetic data. Conclusion: the singlets
+  are not side lobes.
+- ~19:35 IST, **replications** (same code, run once each, final rules):
+  - **Sumatra 2004** (76 records): T1 pass (0S0 814.661 µHz, −0.000% from PREM 814.664 [+0.043% from the locked
+    814.31]; 0S2 band centre −0.023%). T2 pass, 4 singlets at 299.97, **309.25 (m = 0)**, 313.77, 318.44 µHz from 33
+    stations; m = −1 is visible but just under the 3× noise rule. T3 18.46 µHz (+0.1%). T4 Q = 5634 (95% 5522–5804),
+    not consistent with PREM.
+  - **Maule, Chile 2010** (96 records): T1 pass (0S0 814.655 µHz; 0S2 band centre −0.10%). T2 pass, 4 singlets at
+    299.90, 304.59, 313.84, 318.30 µHz from 17 stations; m = 0 missing. T3 18.40 µHz (−0.2%). T4 Q = 5765 (95%
+    5582–5948), not consistent with PREM.
+  - The m = 0 singlet is missing for the two sources near the m = 0 nodal latitude (Tohoku 38.3° N, Maule 35.9° S)
+    and present for the one far from it (Sumatra 3.3° N). That supports the geometry explanation (still not a
+    full excitation calculation).

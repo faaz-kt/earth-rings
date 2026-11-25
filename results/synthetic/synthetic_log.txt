@@ -21,9 +21,9 @@ Planted Q 5600: raw 5641 | noise-corrected 5538 (95% 5343-5769) covers
 Planted Q 5600: raw 5550 | noise-corrected 5441 (95% 5234-5711) covers
 Planted Q 5600: raw 5670 | noise-corrected 5612 (95% 5433-5842) covers
 Planted Q 5600: raw 5537 | noise-corrected 5443 (95% 5211-5665) covers
-Planted Q 3000: raw 3268 | noise-corrected 3082 (95% 2987-3185) covers
-Planted Q 3000: raw 3096 | noise-corrected 2958 (95% 2855-3070) covers
-Planted Q 3000: raw 3030 | noise-corrected 2874 (95% 2738-3020) covers
+Planted Q 3000: raw 3268 | noise-corrected 3034 (95% 2951-3108) covers
+Planted Q 3000: raw 3096 | noise-corrected 2987 (95% 2878-3099) covers
+Planted Q 3000: raw 3030 | noise-corrected 2967 (95% 2843-3083) covers
 Planted Q 3000: raw 3075 | noise-corrected 3002 (95% 2903-3132) covers
-Planted Q 3000: raw 3022 | noise-corrected 2890 (95% 2780-2982) MISSES
+Planted Q 3000: raw 3022 | noise-corrected 2912 (95% 2793-3013) covers
 Saved /home/claude/earth-rings/results/synthetic

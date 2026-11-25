@@ -17,9 +17,9 @@ away, and turns the ringing into sound.
 
 ## Results (Tohoku 2011, 101 stations of the Global Seismographic Network)
 
-**Read this first: two deviations from the pre-registered plan.** The plan ([PLAN.md](PLAN.md)) was locked before
-any real data was downloaded. Two of its rules failed on the real data and were changed afterwards. Both changes,
-and every run, are logged with times and reasons in the plan's "Changes" section:
+**Read this first: three deviations from the pre-registered plan.** The plan ([PLAN.md](PLAN.md)) was locked before
+any real data was downloaded. Three of its rules turned out to be broken and were changed afterwards. Every change,
+and every run, is logged with times and reasons in the plan's "Changes" section:
 
 1. **Station-quality rule (after run 1).** The locked rule dropped any record with a sample more than 20× the
    window's typical level. On real data it threw out 88 of 101 stations, because the earthquake's own surface
@@ -28,6 +28,12 @@ and every run, are logged with times and reasons in the plan's "Changes" section
    synthetic test that reproduces the failure. Run 1's results (on 7 stations) are kept and reported.
 2. **Q of the breathing mode (after run 2).** The locked method averaged the decay curve over stations; a few
    broken readings made Q infinite. It was replaced by a median over stations, checked first on synthetic data.
+3. **Singlet picker (after run 3).** The automated test suite showed that on very clean signals the picker
+   counted the Hann taper's side lobes (≤ ~2.7% of a peak) as extra peaks. A side-lobe rule was added (a peak under
+   8% of a taller neighbour within ±12 µHz doesn't count), checked on synthetics (0 false peaks in 180 clean
+   records). **T2 still passes:** re-run with the new rule (run 4), Tohoku gives the identical 4 singlets. As an
+   extra check, re-stacking with a Blackman–Harris taper (side lobes ~100,000× weaker) puts all 4 within 0.03 µHz
+   of the same frequencies. The replications used only the final rules.
 
 Also corrected after the run (no rule changed): the PREM reference for 0S0 in the plan (814.31 µHz) was misread from
 a garbled table; PREM's value is 814.664 µHz. Both comparisons are shown.
@@ -45,18 +51,42 @@ earlier measurements, but our value is also about 5% above the most precise ones
 gravimeters after Sumatra 2004 (5506 ± 19 with 13 instruments; 5455 ± 17 with 16), and agrees with an older
 seismometer stack (5700 ± 285, Riedesel et al. 1980). Likely reasons our number sits higher: seismometers record
 0S0 less cleanly than gravimeters, our record is 3 weeks rather than 5, and the method (peak heights in 48-hour
-windows) is simple. We treat 5763 as "PREM's Q is too low, roughly in line with others" rather than a precise new value.
+windows) is simple. For Sumatra itself, the same earthquake those gravimeters recorded, our seismometers give
+5634 (5522–5804): closer, but the interval still sits just above theirs. We treat our values as "PREM's Q is too low" rather than a precise new value; a longer record (30+ days) and a correction for air-pressure noise are the obvious next checks.
 
-**Why the middle singlet (m = 0) is missing.** How hard an earthquake "hits" each singlet depends on where it is
-relative to Earth's spin axis. For m = 0 that factor is proportional to 3cos²θ − 1, which is close to zero at
-Tohoku's position (θ ≈ 52° from the North Pole), so m = 0 is barely excited. The synthetic test lost m = 0 for
-the same reason. (The fault's geometry also matters and was not modelled.)
+**Why the middle singlet (m = 0) is missing (possible reason, not proven).** How hard an earthquake "hits" each
+singlet depends on where it is relative to Earth's spin axis. The m = 0 pattern goes like 3cos²θ − 1, which has a
+nodal line at 35.3° latitude, close to Tohoku (38.3° N): there |Y₂⁰| is ~8× smaller than for m = ±1. But a
+shallow-dipping thrust like Tohoku also excites modes through the *slope* of the pattern, and for m = 0 that slope is
+the largest of all at Tohoku; it only drops out if the mode's shear stress is tiny at ~20 km depth. Our 34 stations
+are not unusually blind to m = 0. Settling it needs a full excitation calculation (future work).
+
+**How stable is Q?** Fitting different spans of the same 3 weeks gives Q between 5574 (first 10 days) and 5920
+(first 15 days), so about ±3% (exploratory check, logged in PLAN.md).
 
 **Also measured (reported, not tested):** 0S3 and 0S4 are split too, so the "highest peak" rule lands on an outer
 singlet (0S3: 472.65 µHz, +0.87%; 0S4: 649.45 µHz, +0.37%); 1S0: 1631.58 µHz (+0.015%).
 
-**Replications (same code, no changes):** 2004 Sumatra and 2010 Chile are being processed; results will be
-added here.
+## Replications: two more giant earthquakes, same code
+
+![0S2 split into singlets after three earthquakes](media/three_quakes_0S2.png)
+
+| | Tohoku 2011 | Maule, Chile 2010 | Sumatra 2004 |
+|---|---|---|---|
+| Stations (records / 0S2 good-signal) | 101 / 34 | 96 / 17 | 76 / 33 |
+| T1 · 0S0 (PREM 814.664 µHz) | 814.647 µHz ✅ | 814.655 µHz ✅ | 814.661 µHz ✅ |
+| T1 · 0S2 (PREM 309.28 µHz) | 309.23 (singlet mean) ✅ | 309.16 (singlet mean) ✅ | **309.25 (m = 0 itself)** ✅ |
+| T2 · singlets (µHz) | 300.02 · 304.62 · 313.86 · 318.43 ✅ | 299.90 · 304.59 · 313.84 · 318.30 ✅ | 299.97 · **309.25** · 313.77 · 318.44 ✅ |
+| T3 · width (theory 18.44 µHz) | 18.41 ✅ | 18.40 ✅ | 18.46 ✅ |
+| T4 · Q of 0S0 (PREM 5327) | 5763 (5652–5892) ❌ | 5765 (5582–5948) ❌ | 5634 (5522–5804) ❌ |
+
+All three earthquakes pass T1–T3, and all three say PREM's Q for 0S0 is too low.
+
+**A natural experiment on the missing singlet.** The m = 0 singlet is missing after the two earthquakes that sit
+near its nodal latitude (Tohoku 38.3° N, Maule 35.9° S; the node is at 35.3°) and appears clearly after the one far
+from it (Sumatra, 3.3° N). That is what the geometry explanation predicts. It is still not a full excitation
+calculation, but three earthquakes agreeing is much stronger than one. (For Sumatra, m = −1 shows as a small bump just
+under the 3× noise rule.)
 
 ## How it works
 
